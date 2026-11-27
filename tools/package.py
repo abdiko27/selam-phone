@@ -44,7 +44,16 @@ def fetch_verified(url: str, sha: str, dest: Path) -> Path:
     if not dest.is_file() or sha256(dest) != sha.lower():
         dest.parent.mkdir(parents=True, exist_ok=True)
         print(f"Downloading {url}")
-        urllib.request.urlretrieve(url, dest)
+        # microsip.org refuses Python's default user agent (HTTP 403), so send a browser-like one,
+        # and fall back to curl if that is refused too.
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
+            with urllib.request.urlopen(req, timeout=120) as r, dest.open("wb") as f:
+                shutil.copyfileobj(r, f)
+        except Exception as e:
+            print(f"Python download failed ({e}); trying curl")
+            if subprocess.run(["curl", "-fsSL", "-A", "Mozilla/5.0", "-o", str(dest), url]).returncode:
+                fail(f"could not download {url}")
     if sha256(dest) != sha.lower():
         fail(f"checksum mismatch for {dest}")
     return dest
@@ -57,6 +66,11 @@ def default_ini(b: dict) -> str:
         "accountId=1",
         "enableLocalAccount=0",
         "singleMode=1",
+        "enableShortcuts=1",
+        "shortcutsBottom=1",
+        "disableMessaging=1",
+        "disableVideo=1",
+        "bringToFrontOnIncoming=1",
     ]
     if not b.get("update_url"):
         lines.append("updatesInterval=never")
@@ -72,6 +86,12 @@ def default_ini(b: dict) -> str:
         "authID=",
         "password=",
         "displayName=",
+        "",
+        "[Shortcuts]",
+        "0=Ready;*460;call;;0;",
+        "1=Tea Break;*461;call;;0;",
+        "2=Lunch Break;*462;call;;0;",
+        "3=Meeting;*463;call;;0;",
         "",
     ]
     return "\r\n".join(lines)
@@ -185,31 +205,3 @@ def main():
             app_guid = "{" + str(uuid.uuid5(uuid.NAMESPACE_DNS, b["app_id"].lower())).upper() + "}"
             defs = {
                 "AppName": b["name"], "ExeName": exe, "AppVersion": ver, "Company": b["company"],
-                "AppGuid": "{" + app_guid, "Website": b["website"], "SupportUrl": b["support_url"],
-                "Server": d["server"], "Transport": d.get("transport", "udp"),
-                "Voicemail": d.get("voicemail", "*97"), "Label": d.get("label", "Office"),
-                "UpdatesNever": "0" if b.get("update_url") else "1",
-                "SourceDir": str(app), "OutputDir": str(dist),
-                "IconFile": str(KIT / "brand" / "icons" / "app.ico"),
-                "LicenseFile": str(src / "COPYING") if (src / "COPYING").is_file() else str(src / "LICENSE"),
-            }
-            cmd = [iscc, "/Qp"] + [f"/D{k}={v}" for k, v in defs.items()] + [str(KIT / "installer" / "app.iss")]
-            print("Building installer...")
-            r = subprocess.run(cmd)
-            if r.returncode:
-                fail("Inno Setup failed")
-            setup = dist / f"{exe}-{ver}-setup.exe"
-        else:
-            print("Inno Setup not found: skipping the installer (portable zip is ready). "
-                  "Install Inno Setup 6 or pass --iscc.")
-
-    files = [p for p in (pzip, szip, setup) if p and p.is_file()]
-    sums = dist / f"{exe}-{ver}-SHA256SUMS.txt"
-    sums.write_text("".join(f"{sha256(p)}  {p.name}\n" for p in files), encoding="ascii")
-    print("Done:")
-    for p in files + [sums]:
-        print("  ", p)
-
-
-if __name__ == "__main__":
-    main()
