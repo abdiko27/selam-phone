@@ -205,3 +205,31 @@ def main():
             app_guid = "{" + str(uuid.uuid5(uuid.NAMESPACE_DNS, b["app_id"].lower())).upper() + "}"
             defs = {
                 "AppName": b["name"], "ExeName": exe, "AppVersion": ver, "Company": b["company"],
+                "AppGuid": "{" + app_guid, "Website": b["website"], "SupportUrl": b["support_url"],
+                "Server": d["server"], "Transport": d.get("transport", "udp"),
+                "Voicemail": d.get("voicemail", "*97"), "Label": d.get("label", "Office"),
+                "UpdatesNever": "0" if b.get("update_url") else "1",
+                "SourceDir": str(app), "OutputDir": str(dist),
+                "IconFile": str(KIT / "brand" / "icons" / "app.ico"),
+                "LicenseFile": str(src / "COPYING") if (src / "COPYING").is_file() else str(src / "LICENSE"),
+            }
+            cmd = [iscc, "/Qp"] + [f"/D{k}={v}" for k, v in defs.items()] + [str(KIT / "installer" / "app.iss")]
+            print("Building installer...")
+            r = subprocess.run(cmd)
+            if r.returncode:
+                fail("Inno Setup failed")
+            setup = dist / f"{exe}-{ver}-setup.exe"
+        else:
+            print("Inno Setup not found: skipping the installer (portable zip is ready). "
+                  "Install Inno Setup 6 or pass --iscc.")
+
+    files = [p for p in (pzip, szip, setup) if p and p.is_file()]
+    sums = dist / f"{exe}-{ver}-SHA256SUMS.txt"
+    sums.write_text("".join(f"{sha256(p)}  {p.name}\n" for p in files), encoding="ascii")
+    print("Done:")
+    for p in files + [sums]:
+        print("  ", p)
+
+
+if __name__ == "__main__":
+    main()
