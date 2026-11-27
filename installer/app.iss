@@ -173,6 +173,24 @@ begin
   SetIniString(Section, Key, Value, IniPath());
 end;
 
+procedure AddStatusButtons();
+begin
+  { Agent status buttons (Ready / Tea Break / Lunch Break / Meeting) under the dial pad.
+    Each one dials a SelamCall status code on the PBX. Added once; agents' own edits are kept. }
+  if GetIniString('Shortcuts', '0', '', IniPath()) = '' then begin
+    Put('Settings', 'enableShortcuts', '1');
+    Put('Settings', 'shortcutsBottom', '1');
+    { Keep the app simple for agents: no chat, no video; pop up on incoming calls. }
+    Put('Settings', 'disableMessaging', '1');
+    Put('Settings', 'disableVideo', '1');
+    Put('Settings', 'bringToFrontOnIncoming', '1');
+    Put('Shortcuts', '0', 'Ready;*460;call;;0;');
+    Put('Shortcuts', '1', 'Tea Break;*461;call;;0;');
+    Put('Shortcuts', '2', 'Lunch Break;*462;call;;0;');
+    Put('Shortcuts', '3', 'Meeting;*463;call;;0;');
+  end;
+end;
+
 procedure WriteSettings();
 var
   ext, pass, name: String;
@@ -205,8 +223,11 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if (CurStep = ssPostInstall) and not FileExists(IniPath()) then
-    WriteSettings();
+  if CurStep = ssPostInstall then begin
+    if not FileExists(IniPath()) then
+      WriteSettings();
+    AddStatusButtons();
+  end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
