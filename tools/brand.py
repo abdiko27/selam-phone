@@ -216,6 +216,22 @@ def apply(tree: Tree, b: dict) -> None:
         if not d.is_file() or d.read_bytes() != s.read_bytes():
             shutil.copyfile(s, d)
             tree.changed.append(f"{dst}: brand icon")
+    # Status light on the Ready button: a break shows a plain red dot (the stock
+    # "on the phone" icon is a red dot with a green phone badge, which agents misread).
+    s = icons / "status_red.ico"
+    if s.is_file():
+        for dst in ("res/status_on-the-phone.ico", "res/status_on-the-phone_starred.ico"):
+            d = tree.root / dst
+            if d.is_file() and d.read_bytes() != s.read_bytes():
+                shutil.copyfile(s, d)
+                tree.changed.append(f"{dst}: plain red status light")
+    # Buttons that are not the agent's current status show grey, not the stock red "offline" dot.
+    s = tree.root / "res" / "status_unknown.ico"
+    for dst in ("res/status_offline.ico", "res/status_offline_starred.ico"):
+        d = tree.root / dst
+        if s.is_file() and d.is_file() and d.read_bytes() != s.read_bytes():
+            shutil.copyfile(s, d)
+            tree.changed.append(f"{dst}: grey status light")
 
 
 def main() -> None:
