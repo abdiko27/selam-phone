@@ -174,20 +174,27 @@ begin
 end;
 
 procedure AddStatusButtons();
+var
+  ext, light: String;
 begin
-  { Agent status buttons (Ready / Tea Break / Lunch Break / Meeting) under the dial pad.
-    Each one dials a SelamCall status code on the PBX. Added once; agents' own edits are kept. }
+  { Agent status buttons (Ready / Tea Break / Lunch Break / Meeting) beside the dial pad.
+    Each one dials a SelamCall status code on the PBX. Added once; agents' own edits are kept.
+    Each button dials *46N<extension> and watches it (BLF), so only the current status is lit:
+    Ready = green, a break = red, the other buttons grey. }
   if GetIniString('Shortcuts', '0', '', IniPath()) = '' then begin
+    ext := Trim(GetIniString('Account1', 'username', '', IniPath()));
+    if ext <> '' then light := '1' else light := '0';
     Put('Settings', 'enableShortcuts', '1');
-    Put('Settings', 'shortcutsBottom', '1');
+    { Buttons in a column beside the dial pad }
+    Put('Settings', 'shortcutsBottom', '0');
     { Keep the app simple for agents: no chat, no video; pop up on incoming calls. }
     Put('Settings', 'disableMessaging', '1');
     Put('Settings', 'disableVideo', '1');
     Put('Settings', 'bringToFrontOnIncoming', '1');
-    Put('Shortcuts', '0', 'Ready;*460;call;;0;');
-    Put('Shortcuts', '1', 'Tea Break;*461;call;;0;');
-    Put('Shortcuts', '2', 'Lunch Break;*462;call;;0;');
-    Put('Shortcuts', '3', 'Meeting;*463;call;;0;');
+    Put('Shortcuts', '0', 'Ready;*460' + ext + ';call;;' + light + ';');
+    Put('Shortcuts', '1', 'Tea Break;*461' + ext + ';call;;' + light + ';');
+    Put('Shortcuts', '2', 'Lunch Break;*462' + ext + ';call;;' + light + ';');
+    Put('Shortcuts', '3', 'Meeting;*463' + ext + ';call;;' + light + ';');
   end;
 end;
 
